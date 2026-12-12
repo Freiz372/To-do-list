@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrioritasKu — Pengelola Aktivitas & Matriks Eisenhower</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Scrollbar minimalis dan halus */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: scale(0.97) translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .modal-animate {
+      animation: modalPop 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- Toast Notification Container (Pengganti alert) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ========================================================================
+       1. HEADER BERSIH & MINIMALIS
+       ======================================================================== -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Identitas Aplikasi -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
+          <i data-lucide="check-square" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-slate-900 leading-none">
+            Prioritas<span class="text-blue-600">Ku</span>
+          </h1>
+          <p id="header-date-text" class="text-xs text-slate-500 mt-0.5 truncate">Memuat tanggal...</p>
+        </div>
+      </div>
+
+      <!-- Tombol Aksi Utama -->
+      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <button
+          type="button"
+          data-action="reset-daily"
+          title="Reset semua centang tugas tanpa menghapus daftar tugas"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors"
+        >
+          <i data-lucide="rotate-ccw" class="w-4 h-4 text-slate-500"></i>
+          <span class="hidden md:inline">Reset Checklist Harian</span>
+          <span class="md:hidden">Reset</span>
+        </button>
+
+        <button
+          type="button"
+          data-action="open-add-modal"
+          class="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 active:scale-[0.99] rounded-xl shadow-xs transition-all"
+        >
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Tugas Baru</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       2. KONTEN UTAMA DASHBOARD
+       ======================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- DASHBOARD PROGRESS TRACKER -->
+    <section aria-label="Ringkasan Progres" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 class="font-display font-bold text-base sm:text-lg text-slate-900">Progres Penyelesaian</h2>
+            <span id="progress-scope-pill" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+              Semua Tugas
+            </span>
+            <span id="all-done-badge" class="hidden inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Semua tugas selesai!</span>
+            </span>
+          </div>
+          <p id="progress-ratio-text" class="text-sm text-slate-500">
+            0 dari 0 tugas selesai
+          </p>
+        </div>
+
+        <div class="flex items-baseline gap-2 sm:text-right">
+          <span id="progress-percent-text" class="font-display font-extrabold text-3xl sm:text-4xl tracking-tight text-slate-900">0%</span>
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Selesai</span>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="mt-4">
+        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200/60">
+          <div
+            id="progress-bar-fill"
+            class="h-full rounded-full bg-blue-600 transition-all duration-500 ease-out"
+            style="width: 0%"
+          ></div>
+        </div>
+      </div>
+
+      <!-- 4 Indikator Ringkas Jumlah Tugas Aktif per Kuadran -->
+      <div class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-rose-50/70 border border-rose-100">
+          <span class="flex items-center gap-2 font-medium text-rose-800">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+            Penting & Mendesak
+          </span>
+          <span id="quadrant-stat-q1" class="font-bold text-rose-900">0</span>
+        </div>
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-sky-50/70 border border-sky-100">
+          <span class="flex items-center gap-2 font-medium text-sky-800">
+            <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+            Penting & Tdk Mendesak
+          </span>
+          <span id="quadrant-stat-q2" class="font-bold text-sky-900">0</span>
+        </div>
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-amber-50/70 border border-amber-100">
+          <span class="flex items-center gap-2 font-medium text-amber-800">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            Tdk Penting & Mendesak
+          </span>
+          <span id="quadrant-stat-q3" class="font-bold text-amber-900">0</span>
+        </div>
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-100/80 border border-slate-200/70">
+          <span class="flex items-center gap-2 font-medium text-slate-700">
+            <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+            Tdk Penting & Tdk Mendesak
+          </span>
+          <span id="quadrant-stat-q4" class="font-bold text-slate-800">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- BAR KONTROL & FILTER TERSTRUKTUR (2 BARIS RAPI) -->
+    <section aria-label="Navigasi dan Filter Tugas" class="space-y-3">
+      <!-- Baris 1: Tab Fokus Waktu + Mode Tampilan -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <!-- Tab Fokus Waktu -->
+        <div class="inline-flex p-1 bg-slate-200/70 rounded-xl overflow-x-auto max-w-full">
+          <button
+            type="button"
+            data-action="set-time-tab"
+            data-value="all"
+            class="time-tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-2xs transition-all whitespace-nowrap"
+          >
+            Semua Tugas
+          </button>
+          <button
+            type="button"
+            data-action="set-time-tab"
+            data-value="today"
+            class="time-tab-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap"
+          >
+            <span>Tugas Hari Ini</span>
+            <span id="today-pill-count" class="px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700">0</span>
+          </button>
+          <button
+            type="button"
+            data-action="set-time-tab"
+            data-value="upcoming"
+            class="time-tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap"
+          >
+            Mendatang & Terlewat
+          </button>
+        </div>
+
+        <!-- Segmented Control Mode Tampilan -->
+        <div class="flex items-center justify-between md:justify-end gap-2">
+          <span class="text-xs font-medium text-slate-500">Tampilan:</span>
+          <div class="inline-flex p-1 bg-white border border-slate-200 rounded-xl">
+            <button
+              type="button"
+              data-action="set-view-mode"
+              data-value="matrix"
+              class="view-mode-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white transition-colors"
+            >
+              <i data-lucide="grid-2x2" class="w-3.5 h-3.5"></i>
+              <span>Matriks</span>
+            </button>
+            <button
+              type="button"
+              data-action="set-view-mode"
+              data-value="category"
+              class="view-mode-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
+            >
+              <i data-lucide="folder-kanban" class="w-3.5 h-3.5"></i>
+              <span>Kategori</span>
+            </button>
+            <button
+              type="button"
+              data-action="set-view-mode"
+              data-value="status"
+              class="view-mode-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
+            >
+              <i data-lucide="list-checks" class="w-3.5 h-3.5"></i>
+              <span>Status</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Baris 2: Dropdown Filter Ringkas -->
+      <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
+        <!-- Pencarian Cepat -->
+        <div class="relative flex-1 min-w-[180px]">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="filter-search-input"
+            type="text"
+            placeholder="Cari tugas..."
+            class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-colors"
+          />
+        </div>
+
+        <!-- Kelompok Dropdown Filter -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:flex items-center gap-2">
+          <!-- Filter Kategori + Ikon Tag Kelola -->
+          <div class="flex items-center gap-1.5">
+            <select
+              id="filter-category-select"
+              aria-label="Filter Kategori Aktivitas"
+              class="w-full lg:w-44 px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-colors"
+            >
+              <option value="all">Semua Kategori</option>
+            </select>
+            <button
+              type="button"
+              data-action="open-category-manager"
+              title="Kelola Kategori Aktivitas"
+              class="p-2 text-slate-600 hover:text-blue-600 bg-slate-50 hover:bg-blue-50 border border-slate-200 rounded-xl transition-colors shrink-0"
+            >
+              <i data-lucide="tag" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Filter Prioritas -->
+          <select
+            id="filter-priority-select"
+            aria-label="Filter Prioritas Eisenhower"
+            class="w-full lg:w-48 px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-colors"
+          >
+            <option value="all">Semua Prioritas</option>
+            <option value="q1">1. Penting & Mendesak</option>
+            <option value="q2">2. Penting & Tdk Mendesak</option>
+            <option value="q3">3. Tdk Penting & Mendesak</option>
+            <option value="q4">4. Tdk Penting & Tdk Mendesak</option>
+          </select>
+
+          <!-- Filter Status -->
+          <select
+            id="filter-status-select"
+            aria-label="Filter Status Tugas"
+            class="w-full lg:w-40 px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-colors"
+          >
+            <option value="all">Semua Status</option>
+            <option value="pending">Belum Selesai</option>
+            <option value="completed">Sudah Selesai</option>
+          </select>
+
+          <!-- Filter Tanggal + Tombol Reset Filter -->
+          <div class="flex items-center gap-1.5">
+            <input
+              id="filter-date-input"
+              type="date"
+              aria-label="Filter Tanggal Pengerjaan"
+              class="w-full lg:w-36 px-2.5 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-colors text-slate-700"
+            />
+            <button
+              id="btn-reset-filters"
+              type="button"
+              data-action="clear-filters"
+              class="hidden inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors shrink-0 whitespace-nowrap"
+            >
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              <span>Reset Filter</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         3A. TAMPILAN MATRIKS EISENHOWER (4 KARTU KUADRAN)
+         ======================================================================== -->
+    <section id="view-matrix" aria-label="Matriks Eisenhower" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- Kuadran 1: Penting & Mendesak -->
+      <div class="bg-white rounded-2xl border border-rose-200/80 shadow-2xs flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-rose-50/75 border-b border-rose-100 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <span class="w-3 h-3 rounded-full bg-rose-500 ring-4 ring-rose-500/15 shrink-0"></span>
+            <div>
+              <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">1. Penting & Mendesak</h3>
+              <p class="text-xs font-medium text-rose-700">Kerjakan Sekarang</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="matrix-count-q1" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">0</span>
+            <button
+              type="button"
+              data-action="quick-add-priority"
+              data-priority="q1"
+              title="Tambah tugas di Penting & Mendesak"
+              class="p-1.5 rounded-lg text-rose-700 hover:bg-rose-100 transition-colors"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div id="matrix-list-q1" class="p-4 flex-1 space-y-2.5 min-h-[180px]"></div>
+      </div>
+
+      <!-- Kuadran 2: Penting & Tidak Mendesak -->
+      <div class="bg-white rounded-2xl border border-sky-200/80 shadow-2xs flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-sky-50/75 border-b border-sky-100 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <span class="w-3 h-3 rounded-full bg-sky-500 ring-4 ring-sky-500/15 shrink-0"></span>
+            <div>
+              <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">2. Penting & Tidak Mendesak</h3>
+              <p class="text-xs font-medium text-sky-700">Jadwalkan</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="matrix-count-q2" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800">0</span>
+            <button
+              type="button"
+              data-action="quick-add-priority"
+              data-priority="q2"
+              title="Tambah tugas di Penting & Tidak Mendesak"
+              class="p-1.5 rounded-lg text-sky-700 hover:bg-sky-100 transition-colors"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div id="matrix-list-q2" class="p-4 flex-1 space-y-2.5 min-h-[180px]"></div>
+      </div>
+
+      <!-- Kuadran 3: Tidak Penting & Mendesak -->
+      <div class="bg-white rounded-2xl border border-amber-200/80 shadow-2xs flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-amber-50/75 border-b border-amber-100 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <span class="w-3 h-3 rounded-full bg-amber-500 ring-4 ring-amber-500/15 shrink-0"></span>
+            <div>
+              <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">3. Tidak Penting & Mendesak</h3>
+              <p class="text-xs font-medium text-amber-700">Delegasikan / Seperlunya</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="matrix-count-q3" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">0</span>
+            <button
+              type="button"
+              data-action="quick-add-priority"
+              data-priority="q3"
+              title="Tambah tugas di Tidak Penting & Mendesak"
+              class="p-1.5 rounded-lg text-amber-700 hover:bg-amber-100 transition-colors"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div id="matrix-list-q3" class="p-4 flex-1 space-y-2.5 min-h-[180px]"></div>
+      </div>
+
+      <!-- Kuadran 4: Tidak Penting & Tidak Mendesak -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-slate-100/80 border-b border-slate-200/80 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <span class="w-3 h-3 rounded-full bg-slate-500 ring-4 ring-slate-500/15 shrink-0"></span>
+            <div>
+              <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">4. Tidak Penting & Tidak Mendesak</h3>
+              <p class="text-xs font-medium text-slate-600">Bisa Ditunda</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="matrix-count-q4" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700">0</span>
+            <button
+              type="button"
+              data-action="quick-add-priority"
+              data-priority="q4"
+              title="Tambah tugas di Tidak Penting & Tidak Mendesak"
+              class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-200 transition-colors"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div id="matrix-list-q4" class="p-4 flex-1 space-y-2.5 min-h-[180px]"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         3B. TAMPILAN KATEGORI AKTIVITAS (KARTU PER KATEGORI)
+         ======================================================================== -->
+    <section id="view-category" aria-label="Kelompok Kategori Aktivitas" class="hidden grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></section>
+
+    <!-- ========================================================================
+         3C. TAMPILAN STATUS (BELUM SELESAI VS SUDAH SELESAI)
+         ======================================================================== -->
+    <section id="view-status" aria-label="Daftar Tugas Berdasarkan Status" class="hidden grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- Belum Selesai -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="circle-dot" class="w-4 h-4 text-blue-600"></i>
+            <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">Belum Selesai</h3>
+          </div>
+          <span id="status-count-pending" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">0</span>
+        </div>
+        <div id="status-list-pending" class="p-4 flex-1 space-y-2.5 min-h-[220px]"></div>
+      </div>
+
+      <!-- Sudah Selesai -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-emerald-50/60 border-b border-emerald-100 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+            <h3 class="font-display font-bold text-sm sm:text-base text-slate-900">Sudah Selesai</h3>
+          </div>
+          <span id="status-count-completed" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">0</span>
+        </div>
+        <div id="status-list-completed" class="p-4 flex-1 space-y-2.5 min-h-[220px]"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer Minimalis -->
+  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-400">
+    Data tersimpan otomatis di browser Anda • PrioritasKu
+  </footer>
+
+  <!-- ========================================================================
+       4. MODAL TAMBAH / EDIT TUGAS (DENGAN INLINE TAMBAH KATEGORI)
+       ======================================================================== -->
+  <div id="task-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-lg rounded-2xl border border-slate-200 shadow-xl overflow-hidden modal-animate max-h-[92vh] flex flex-col">
+      <!-- Header Modal -->
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h2 id="task-modal-title" class="font-display font-bold text-lg text-slate-900">Tugas Baru</h2>
+        <button
+          type="button"
+          data-action="close-task-modal"
+          class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+        >
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Body Form -->
+      <form id="task-form" class="p-6 space-y-4 overflow-y-auto">
+        <input type="hidden" id="form-task-id" />
+
+        <!-- Nama Tugas -->
+        <div>
+          <label for="form-task-title" class="block text-xs font-semibold text-slate-700 mb-1.5">
+            Nama Tugas <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="form-task-title"
+            type="text"
+            required
+            placeholder="Contoh: Selesaikan laporan praktikum bab 3"
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-colors"
+          />
+        </div>
+
+        <!-- Prioritas Matriks Eisenhower -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+            Prioritas Matriks Eisenhower <span class="text-rose-500">*</span>
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="priority" value="q1" class="peer sr-only" checked />
+              <div class="p-2.5 rounded-xl border border-slate-200 peer-checked:border-rose-500 peer-checked:bg-rose-50/70 hover:bg-slate-50 transition-all">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  <span class="text-xs font-bold text-slate-900">Penting & Mendesak</span>
+                </div>
+                <p class="text-[11px] text-rose-700 mt-0.5 pl-4">Kerjakan Sekarang</p>
+              </div>
+            </label>
+
+            <label class="cursor-pointer">
+              <input type="radio" name="priority" value="q2" class="peer sr-only" />
+              <div class="p-2.5 rounded-xl border border-slate-200 peer-checked:border-sky-500 peer-checked:bg-sky-50/70 hover:bg-slate-50 transition-all">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                  <span class="text-xs font-bold text-slate-900">Penting & Tdk Mendesak</span>
+                </div>
+                <p class="text-[11px] text-sky-700 mt-0.5 pl-4">Jadwalkan</p>
+              </div>
+            </label>
+
+            <label class="cursor-pointer">
+              <input type="radio" name="priority" value="q3" class="peer sr-only" />
+              <div class="p-2.5 rounded-xl border border-slate-200 peer-checked:border-amber-500 peer-checked:bg-amber-50/70 hover:bg-slate-50 transition-all">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                  <span class="text-xs font-bold text-slate-900">Tdk Penting & Mendesak</span>
+                </div>
+                <p class="text-[11px] text-amber-700 mt-0.5 pl-4">Delegasikan / Seperlunya</p>
+              </div>
+            </label>
+
+            <label class="cursor-pointer">
+              <input type="radio" name="priority" value="q4" class="peer sr-only" />
+              <div class="p-2.5 rounded-xl border border-slate-200 peer-checked:border-slate-500 peer-checked:bg-slate-100 hover:bg-slate-50 transition-all">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                  <span class="text-xs font-bold text-slate-900">Tdk Penting & Tdk Mendesak</span>
+                </div>
+                <p class="text-[11px] text-slate-600 mt-0.5 pl-4">Bisa Ditunda</p>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Kategori Aktivitas + Tambah Kategori Baru Inline -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="form-task-category" class="block text-xs font-semibold text-slate-700">
+              Kategori Aktivitas
+            </label>
+            <button
+              type="button"
+              data-action="toggle-inline-category"
+              class="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+            >
+              + Kategori Baru
+            </button>
+          </div>
+          <select
+            id="form-task-category"
+            class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-colors"
+          ></select>
+
+          <!-- Panel Inline Tambah Kategori Baru (Tidak bertumpuk modal) -->
+          <div id="inline-category-creator" class="hidden mt-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <input
+                id="inline-category-name"
+                type="text"
+                placeholder="Nama kategori baru (mis. Skripsi, Ibadah)..."
+                class="flex-1 min-w-0 px-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500"
+              />
+              <button
+                type="button"
+                data-action="save-inline-category"
+                class="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shrink-0"
+              >
+                Simpan
+              </button>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] text-slate-500">Pilih warna label pastel:</span>
+              <div id="inline-color-swatches" class="flex items-center gap-1.5"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tanggal & Jam Pengerjaan -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="form-task-date" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              Tanggal Pengerjaan
+            </label>
+            <input
+              id="form-task-date"
+              type="date"
+              required
+              class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-colors"
+            />
+          </div>
+          <div>
+            <label for="form-task-time" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              Jam Pengerjaan <span class="text-slate-400 font-normal">(Opsional)</span>
+            </label>
+            <input
+              id="form-task-time"
+              type="time"
+              class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-colors"
+            />
+          </div>
+        </div>
+
+        <!-- Catatan Opsional -->
+        <div>
+          <label for="form-task-notes" class="block text-xs font-semibold text-slate-700 mb-1.5">
+            Catatan Tambahan <span class="text-slate-400 font-normal">(Opsional)</span>
+          </label>
+          <textarea
+            id="form-task-notes"
+            rows="2"
+            placeholder="Catatan singkat atau detail langkah..."
+            class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-colors resize-none"
+          ></textarea>
+        </div>
+
+        <!-- Tombol Simpan / Batal -->
+        <div class="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
+          <button
+            type="button"
+            data-action="close-task-modal"
+            class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2 text-xs sm:text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl shadow-2xs transition-colors"
+          >
+            Simpan Tugas
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       5. MODAL KELOLA KATEGORI AKTIVITAS (DARI IKON TAG DI FILTER BAR)
+       ======================================================================== -->
+  <div id="category-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl overflow-hidden modal-animate">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h2 class="font-display font-bold text-base sm:text-lg text-slate-900">Kelola Kategori Aktivitas</h2>
+          <p class="text-xs text-slate-500">Tambah atau hapus kategori aktivitas Anda</p>
+        </div>
+        <button
+          type="button"
+          data-action="close-category-manager"
+          class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+        >
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <form id="manager-category-form" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+          <label for="manager-category-name" class="block text-xs font-semibold text-slate-700">Tambah Kategori Baru</label>
+          <div class="flex items-center gap-2">
+            <input
+              id="manager-category-name"
+              type="text"
+              required
+              placeholder="Nama kategori..."
+              class="flex-1 min-w-0 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500"
+            />
+            <button
+              type="submit"
+              class="px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors shrink-0"
+            >
+              Tambah
+            </button>
+          </div>
+          <div class="flex items-center justify-between pt-0.5">
+            <span class="text-[11px] text-slate-500">Warna label:</span>
+            <div id="manager-color-swatches" class="flex items-center gap-1.5"></div>
+          </div>
+        </form>
+
+        <div>
+          <p class="text-xs font-semibold text-slate-700 mb-2">Daftar Kategori</p>
+          <div id="manager-category-list" class="max-h-60 overflow-y-auto space-y-2 pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       6. MODAL KONFIRMASI KUSTOM (PENGGANTI confirm() BROWSER)
+       ======================================================================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-xl p-6 space-y-4 modal-animate">
+      <div class="flex items-start gap-3">
+        <div id="confirm-icon-box" class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+          <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-modal-title" class="font-display font-bold text-base text-slate-900">Konfirmasi</h3>
+          <p id="confirm-modal-desc" class="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button
+          id="btn-confirm-cancel"
+          type="button"
+          class="px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+        >
+          Batal
+        </button>
+        <button
+          id="btn-confirm-accept"
+          type="button"
+          class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors"
+        >
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       7. JAVASCRIPT APLIKASI (ARSITEKTUR EVENT DELEGATION & STATE BERSIH)
+       ======================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // Kunci penyimpanan LocalStorage
+      const STORAGE_KEYS = {
+        TASKS: 'prioritasku_tasks_v1',
+        CATEGORIES: 'prioritasku_categories_v1',
+        PREFS: 'prioritasku_prefs_v1'
+      };
+
+      // 6 Palet Warna Pastel Lembut untuk Kategori Aktivitas
+      const PASTEL_COLORS = {
+        indigo: {
+          label: 'Indigo',
+          badge: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
+          dot: 'bg-indigo-500',
+          header: 'bg-indigo-50/75 border-indigo-100',
+          count: 'bg-indigo-100 text-indigo-800'
+        },
+        purple: {
+          label: 'Ungu',
+          badge: 'bg-purple-50 text-purple-700 border-purple-200/80',
+          dot: 'bg-purple-500',
+          header: 'bg-purple-50/75 border-purple-100',
+          count: 'bg-purple-100 text-purple-800'
+        },
+        emerald: {
+          label: 'Hijau',
+          badge: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+          dot: 'bg-emerald-500',
+          header: 'bg-emerald-50/75 border-emerald-100',
+          count: 'bg-emerald-100 text-emerald-800'
+        },
+        sky: {
+          label: 'Biru Langit',
+          badge: 'bg-sky-50 text-sky-700 border-sky-200/80',
+          dot: 'bg-sky-500',
+          header: 'bg-sky-50/75 border-sky-100',
+          count: 'bg-sky-100 text-sky-800'
+        },
+        amber: {
+          label: 'Kuning Hangat',
+          badge: 'bg-amber-50 text-amber-700 border-amber-200/80',
+          dot: 'bg-amber-500',
+          header: 'bg-amber-50/75 border-amber-100',
+          count: 'bg-amber-100 text-amber-800'
+        },
+        rose: {
+          label: 'Merah Muda',
+          badge: 'bg-rose-50 text-rose-700 border-rose-200/80',
+          dot: 'bg-rose-500',
+          header: 'bg-rose-50/75 border-rose-100',
+          count: 'bg-rose-100 text-rose-800'
+        }
+      };
+
+      // Kategori Bawaan
+      const DEFAULT_CATEGORIES = [
+        { id: 'cat-kuliah', name: 'Kuliah', color: 'indigo' },
+        { id: 'cat-organisasi', name: 'Organisasi', color: 'purple' },
+        { id: 'cat-olahraga', name: 'Olahraga', color: 'emerald' },
+        { id: 'cat-pribadi', name: 'Pribadi', color: 'sky' },
+        { id: 'cat-proyek', name: 'Proyek', color: 'amber' }
+      ];
+
+      // Metadata 4 Kuadran Matriks Eisenhower
+      const QUADRANT_INFO = {
+        q1: {
+          title: 'Penting & Mendesak',
+          short: 'Q1 • Kerjakan Sekarang',
+          badge: 'bg-rose-50 text-rose-700 border-rose-200',
+          dot: 'bg-rose-500'
+        },
+        q2: {
+          title: 'Penting & Tidak Mendesak',
+          short: 'Q2 • Jadwalkan',
+          badge: 'bg-sky-50 text-sky-700 border-sky-200',
+          dot: 'bg-sky-500'
+        },
+        q3: {
+          title: 'Tidak Penting & Mendesak',
+          short: 'Q3 • Delegasikan',
+          badge: 'bg-amber-50 text-amber-700 border-amber-200',
+          dot: 'bg-amber-500'
+        },
+        q4: {
+          title: 'Tidak Penting & Tidak Mendesak',
+          short: 'Q4 • Bisa Ditunda',
+          badge: 'bg-slate-100 text-slate-700 border-slate-200',
+          dot: 'bg-slate-500'
+        }
+      };
+
+      // State Utama Aplikasi
+      let tasks = [];
+      let categories = [];
+      let inlineSelectedColor = 'rose';
+      let managerSelectedColor = 'indigo';
+
+      let filters = {
+        timeTab: 'all',     // 'all' | 'today' | 'upcoming'
+        viewMode: 'matrix', // 'matrix' | 'category' | 'status'
+        search: '',
+        category: 'all',
+        priority: 'all',
+        status: 'all',
+        date: ''
+      };
+
+      // ======================================================================
+      // UTILITAS TANGGAL & KEAMANAN STRING
+      // ======================================================================
+
+      function getTodayISO() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function getOffsetDateISO(days) {
+        const d = new Date();
+        d.setDate(d.getDate() + days);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function formatFriendlyDate(isoDate) {
+        if (!isoDate) return '';
+        const today = getTodayISO();
+        const tomorrow = getOffsetDateISO(1);
+        const yesterday = getOffsetDateISO(-1);
+
+        if (isoDate === today) return 'Hari Ini';
+        if (isoDate === tomorrow) return 'Besok';
+        if (isoDate === yesterday) return 'Kemarin';
+
+        const parts = isoDate.split('-').map(Number);
+        if (parts.length !== 3) return isoDate;
+        const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
+        return dateObj.toLocaleDateString('id-ID', {
+          day: 'numeric',
+          month: 'short',
+          year: parts[0] !== new Date().getFullYear() ? 'numeric' : undefined
+        });
+      }
+
+      function formatHeaderFullDate() {
+        return new Date().toLocaleDateString('id-ID', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        });
+      }
+
+      function escapeHTML(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getCategoryPalette(categoryName) {
+        const clean = (categoryName || 'Pribadi').trim().toLowerCase();
+        const found = categories.find((c) => c.name.toLowerCase() === clean);
+        if (found && PASTEL_COLORS[found.color]) {
+          return PASTEL_COLORS[found.color];
+        }
+        return PASTEL_COLORS.sky;
+      }
+
+      // ======================================================================
+      // PENYIMPANAN & MIGRASI DATA LOCALSTORAGE
+      // ======================================================================
+
+      function getStarterTasks() {
+        const today = getTodayISO();
+        const tomorrow = getOffsetDateISO(1);
+        return [
+          {
+            id: 'init-1',
+            title: 'Finalisasi laporan & slide presentasi kelompok',
+            category: 'Kuliah',
+            priority: 'q1',
+            date: today,
+            time: '10:00',
+            notes: 'Cek ulang kesimpulan dan kirim ke ketua kelompok sebelum jam kuliah.',
+            completed: false,
+            createdAt: Date.now() - 4000
+          },
+          {
+            id: 'init-2',
+            title: 'Jogging sore & peregangan 30 menit',
+            category: 'Olahraga',
+            priority: 'q2',
+            date: today,
+            time: '17:00',
+            notes: 'Jaga kebugaran tubuh setelah aktivitas seharian.',
+            completed: true,
+            createdAt: Date.now() - 3000
+          },
+          {
+            id: 'init-3',
+            title: 'Konfirmasi jadwal rapat koordinasi divisi acara',
+            category: 'Organisasi',
+            priority: 'q3',
+            date: today,
+            time: '14:30',
+            notes: 'Kirim pengingat singkat di grup panitia.',
+            completed: false,
+            createdAt: Date.now() - 2000
+          },
+          {
+            id: 'init-4',
+            title: 'Riset referensi desain antarmuka untuk portofolio',
+            category: 'Proyek',
+            priority: 'q2',
+            date: tomorrow,
+            time: '19:30',
+            notes: 'Kumpulkan 3 studi kasus terbaik.',
+            completed: false,
+            createdAt: Date.now() - 1000
+          },
+          {
+            id: 'init-5',
+            title: 'Rapikan catatan keuangan & arsip file pribadi',
+            category: 'Pribadi',
+            priority: 'q4',
+            date: tomorrow,
+            time: '',
+            notes: 'Bisa dikerjakan saat waktu luang akhir pekan.',
+            completed: false,
+            createdAt: Date.now() - 500
+          }
+        ];
+      }
+
+      function loadStateFromStorage() {
+        try {
+          // 1. Muat Kategori
+          const storedCats = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+          if (storedCats) {
+            const parsedCats = JSON.parse(storedCats);
+            categories = Array.isArray(parsedCats) && parsedCats.length > 0
+              ? parsedCats
+              : [...DEFAULT_CATEGORIES];
+          } else {
+            categories = [...DEFAULT_CATEGORIES];
+            saveCategories();
+          }
+
+          // 2. Muat & Migrasi Tugas Lama
+          const storedTasks = localStorage.getItem(STORAGE_KEYS.TASKS);
+          if (storedTasks !== null) {
+            const parsedTasks = JSON.parse(storedTasks);
+            let migrated = false;
+            tasks = Array.isArray(parsedTasks)
+              ? parsedTasks.map((t, index) => {
+                  const validPriority = ['q1', 'q2', 'q3', 'q4'].includes(t.priority) ? t.priority : 'q1';
+                  const validCategory = (t.category && String(t.category).trim()) ? String(t.category).trim() : 'Pribadi';
+                  if (!t.category || !String(t.category).trim()) migrated = true;
+                  return {
+                    id: t.id || `task-migrated-${Date.now()}-${index}`,
+                    title: String(t.title || 'Tugas Tanpa Judul'),
+                    category: validCategory,
+                    priority: validPriority,
+                    date: t.date || getTodayISO(),
+                    time: t.time || '',
+                    notes: t.notes || '',
+                    completed: Boolean(t.completed),
+                    createdAt: t.createdAt || Date.now() - index
+                  };
+                })
+              : [];
+            if (migrated) saveTasks();
+          } else {
+            tasks = getStarterTasks();
+            saveTasks();
+          }
+
+          // 3. Muat Preferensi Tampilan
+          const storedPrefs = localStorage.getItem(STORAGE_KEYS.PREFS);
+          if (storedPrefs) {
+            const parsedPrefs = JSON.parse(storedPrefs);
+            if (['all', 'today', 'upcoming'].includes(parsedPrefs.timeTab)) {
+              filters.timeTab = parsedPrefs.timeTab;
+            }
+            if (['matrix', 'category', 'status'].includes(parsedPrefs.viewMode)) {
+              filters.viewMode = parsedPrefs.viewMode;
+            }
+          }
+        } catch (err) {
+          console.error('Gagal membaca localStorage:', err);
+          categories = [...DEFAULT_CATEGORIES];
+          tasks = getStarterTasks();
+        }
+      }
+
+      function saveTasks() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+        } catch (err) {
+          console.error('Gagal menyimpan tugas:', err);
+        }
+      }
+
+      function saveCategories() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
+        } catch (err) {
+          console.error('Gagal menyimpan kategori:', err);
+        }
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEYS.PREFS,
+            JSON.stringify({
+              timeTab: filters.timeTab,
+              viewMode: filters.viewMode
+            })
+          );
+        } catch (err) {
+          console.error('Gagal menyimpan preferensi:', err);
+        }
+      }
+
+      // ======================================================================
+      // NOTIFIKASI TOAST & MODAL KONFIRMASI KUSTOM
+      // ======================================================================
+
+      function showToast(message, variant = 'success') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+
+        const styles = {
+          success: 'bg-slate-900 text-white border-slate-800',
+          info: 'bg-blue-600 text-white border-blue-500',
+          warning: 'bg-amber-600 text-white border-amber-500'
+        };
+        const iconName = variant === 'success' ? 'check-circle-2' : 'info';
+
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 translate-y-2 opacity-0 ${styles[variant] || styles.success}`;
+        el.innerHTML = `
+          <i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i>
+          <span class="flex-1">${escapeHTML(message)}</span>
+        `;
+        container.appendChild(el);
+        if (window.lucide) lucide.createIcons({ nodes: [el] });
+
+        requestAnimationFrame(() => {
+          el.classList.remove('translate-y-2', 'opacity-0');
+        });
+
+        setTimeout(() => {
+          el.classList.add('translate-y-2', 'opacity-0');
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      }
+
+      function askConfirmation({ title, description, confirmLabel = 'Ya, Lanjutkan', danger = false }) {
+        return new Promise((resolve) => {
+          const modal = document.getElementById('confirm-modal');
+          const titleEl = document.getElementById('confirm-modal-title');
+          const descEl = document.getElementById('confirm-modal-desc');
+          const acceptBtn = document.getElementById('btn-confirm-accept');
+          const cancelBtn = document.getElementById('btn-confirm-cancel');
+          const iconBox = document.getElementById('confirm-icon-box');
+
+          titleEl.textContent = title;
+          descEl.textContent = description;
+          acceptBtn.textContent = confirmLabel;
+
+          if (danger) {
+            acceptBtn.className = 'px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors';
+            iconBox.className = 'w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0';
+            iconBox.innerHTML = '<i data-lucide="trash-2" class="w-5 h-5"></i>';
+          } else {
+            acceptBtn.className = 'px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors';
+            iconBox.className = 'w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0';
+            iconBox.innerHTML = '<i data-lucide="rotate-ccw" class="w-5 h-5"></i>';
+          }
+          if (window.lucide) lucide.createIcons({ nodes: [iconBox] });
+
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+
+          function close(result) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            acceptBtn.removeEventListener('click', onAccept);
+            cancelBtn.removeEventListener('click', onCancel);
+            resolve(result);
+          }
+
+          function onAccept() { close(true); }
+          function onCancel() { close(false); }
+
+          acceptBtn.addEventListener('click', onAccept);
+          cancelBtn.addEventListener('click', onCancel);
+        });
+      }
+
+      // ======================================================================
+      // MANAJEMEN KATEGORI AKTIVITAS
+      // ======================================================================
+
+      function renderColorSwatches(containerId, activeKey, swatchType) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+
+        container.innerHTML = Object.entries(PASTEL_COLORS)
+          .map(([key, info]) => {
+            const active = key === activeKey;
+            return `
+              <button
+                type="button"
+                data-action="pick-swatch"
+                data-swatch-type="${swatchType}"
+                data-color-key="${key}"
+                title="${info.label}"
+                class="w-5 h-5 rounded-full ${info.dot} transition-transform ${
+                  active ? 'ring-2 ring-offset-2 ring-slate-800 scale-110' : 'opacity-75 hover:opacity-100'
+                }"
+              ></button>
+            `;
+          })
+          .join('');
+      }
+
+      function syncCategorySelects(preferredFormValue = null) {
+        // 1. Filter Kategori Dropdown
+        const filterSelect = document.getElementById('filter-category-select');
+        let filterOptions = '<option value="all">Semua Kategori</option>';
+        categories.forEach((cat) => {
+          filterOptions += `<option value="${escapeHTML(cat.name)}">${escapeHTML(cat.name)}</option>`;
+        });
+        filterSelect.innerHTML = filterOptions;
+
+        if (filters.category === 'all' || categories.some((c) => c.name === filters.category)) {
+          filterSelect.value = filters.category;
+        } else {
+          filters.category = 'all';
+          filterSelect.value = 'all';
+        }
+
+        // 2. Form Modal Kategori Dropdown
+        const formSelect = document.getElementById('form-task-category');
+        const targetVal = preferredFormValue !== null ? preferredFormValue : (formSelect.value || 'Pribadi');
+        let formOptions = '';
+        categories.forEach((cat) => {
+          formOptions += `<option value="${escapeHTML(cat.name)}">${escapeHTML(cat.name)}</option>`;
+        });
+
+        // Jaga agar kategori kustom lama tetap tampil saat edit
+        if (targetVal && !categories.some((c) => c.name.toLowerCase() === targetVal.toLowerCase())) {
+          formOptions += `<option value="${escapeHTML(targetVal)}">${escapeHTML(targetVal)}</option>`;
+        }
+        formSelect.innerHTML = formOptions;
+        formSelect.value = targetVal || (categories[0] ? categories[0].name : 'Pribadi');
+      }
+
+      function createCategoryItem(name, colorKey = 'indigo') {
+        const cleanName = name.trim();
+        if (!cleanName) return null;
+
+        const existing = categories.find((c) => c.name.toLowerCase() === cleanName.toLowerCase());
+        if (existing) {
+          showToast(`Kategori "${existing.name}" sudah ada.`, 'info');
+          return existing;
+        }
+
+        const newCat = {
+          id: 'cat-' + Date.now(),
+          name: cleanName,
+          color: PASTEL_COLORS[colorKey] ? colorKey : 'indigo'
+        };
+        categories.push(newCat);
+        saveCategories();
+        syncCategorySelects(newCat.name);
+        renderCategoryManagerList();
+        showToast(`Kategori "${newCat.name}" berhasil ditambahkan!`, 'success');
+        return newCat;
+      }
+
+      function renderCategoryManagerList() {
+        const listContainer = document.getElementById('manager-category-list');
+        if (!listContainer) return;
+
+        listContainer.innerHTML = categories
+          .map((cat) => {
+            const palette = PASTEL_COLORS[cat.color] || PASTEL_COLORS.sky;
+            const count = tasks.filter((t) => (t.category || 'Pribadi').toLowerCase() === cat.name.toLowerCase()).length;
+            const canDelete = categories.length > 1;
+
+            return `
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200/80 bg-white">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-3 h-3 rounded-full ${palette.dot} shrink-0"></span>
+                  <span class="text-xs sm:text-sm font-medium text-slate-800 truncate">${escapeHTML(cat.name)}</span>
+                  <span class="text-[11px] text-slate-400 shrink-0">(${count})</span>
+                </div>
+                ${
+                  canDelete
+                    ? `<button
+                        type="button"
+                        data-action="delete-category"
+                        data-id="${escapeHTML(cat.id)}"
+                        title="Hapus kategori"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
+                      >
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>`
+                    : `<span class="text-[11px] text-slate-400 px-1.5">Utama</span>`
+                }
+              </div>
+            `;
+          })
+          .join('');
+
+        if (window.lucide) lucide.createIcons({ nodes: [listContainer] });
+      }
+
+      // ======================================================================
+      // FILTERING, SORTING & RENDERING UI
+      // ======================================================================
+
+      function getFilteredTasks() {
+        const today = getTodayISO();
+        const searchTerm = filters.search.trim().toLowerCase();
+
+        return tasks.filter((task) => {
+          // 1. Tab Fokus Waktu
+          if (filters.timeTab === 'today' && task.date !== today) return false;
+          if (filters.timeTab === 'upcoming' && task.date === today) return false;
+
+          // 2. Filter Kategori
+          if (filters.category !== 'all') {
+            if ((task.category || 'Pribadi').toLowerCase() !== filters.category.toLowerCase()) {
+              return false;
+            }
+          }
+
+          // 3. Filter Prioritas
+          if (filters.priority !== 'all' && task.priority !== filters.priority) return false;
+
+          // 4. Filter Status
+          if (filters.status === 'pending' && task.completed) return false;
+          if (filters.status === 'completed' && !task.completed) return false;
+
+          // 5. Filter Tanggal Spesifik
+          if (filters.date && task.date !== filters.date) return false;
+
+          // 6. Pencarian Teks
+          if (searchTerm) {
+            const inTitle = task.title.toLowerCase().includes(searchTerm);
+            const inCat = (task.category || '').toLowerCase().includes(searchTerm);
+            const inNotes = (task.notes || '').toLowerCase().includes(searchTerm);
+            if (!inTitle && !inCat && !inNotes) return false;
+          }
+
+          return true;
+        });
+      }
+
+      function sortTasks(list) {
+        return [...list].sort((a, b) => {
+          if (a.completed !== b.completed) return a.completed ? 1 : -1;
+          const stampA = `${a.date || '9999-12-31'} ${a.time || '23:59'}`;
+          const stampB = `${b.date || '9999-12-31'} ${b.time || '23:59'}`;
+          if (stampA !== stampB) return stampA.localeCompare(stampB);
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+      }
+
+      function renderTaskCardHTML(task, { showQuadrant = false, showCategory = true } = {}) {
+        const today = getTodayISO();
+        const isOverdue = !task.completed && task.date && task.date < today;
+        const isToday = task.date === today;
+        const qInfo = QUADRANT_INFO[task.priority] || QUADRANT_INFO.q4;
+        const catPalette = getCategoryPalette(task.category);
+        const friendlyDate = formatFriendlyDate(task.date);
+
+        let dateClasses = 'bg-slate-100 text-slate-600';
+        if (isOverdue) {
+          dateClasses = 'bg-rose-50 text-rose-700 border border-rose-200 font-semibold';
+        } else if (isToday && !task.completed) {
+          dateClasses = 'bg-blue-50 text-blue-700 border border-blue-200 font-semibold';
+        }
+
+        return `
+          <div class="group flex items-start gap-3 p-3.5 rounded-xl border transition-all duration-150 ${
+            task.completed
+              ? 'bg-slate-50/80 border-slate-200/70 opacity-75'
+              : 'bg-white border-slate-200/90 hover:border-slate-300 hover:shadow-2xs'
+          }">
+            <!-- Checkbox Selesai / Batal -->
+            <button
+              type="button"
+              data-action="toggle-complete"
+              data-id="${escapeHTML(task.id)}"
+              aria-label="${task.completed ? 'Batalkan selesai' : 'Tandai selesai'}"
+              class="mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/30 ${
+                task.completed
+                  ? 'bg-emerald-500 border-emerald-500 text-white'
+                  : 'border-slate-300 bg-white hover:border-blue-500'
+              }"
+            >
+              ${task.completed ? '<i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>' : ''}
+            </button>
+
+            <!-- Detail Tugas -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-sm font-medium leading-snug break-words transition-all ${
+                  task.completed ? 'line-through text-slate-400' : 'text-slate-800'
+                }">
+                  ${escapeHTML(task.title)}
+                </p>
+
+                <!-- Tombol Edit & Hapus di Sisi Kanan -->
+                <div class="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    data-action="edit-task"
+                    data-id="${escapeHTML(task.id)}"
+                    title="Edit tugas"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                  >
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button
+                    type="button"
+                    data-action="delete-task"
+                    data-id="${escapeHTML(task.id)}"
+                    title="Hapus tugas"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                  >
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              ${
+                task.notes
+                  ? `<p class="mt-1 text-xs leading-relaxed break-words ${
+                      task.completed ? 'text-slate-400 line-through' : 'text-slate-500'
+                    }">${escapeHTML(task.notes)}</p>`
+                  : ''
+              }
+
+              <!-- Badges Metadata -->
+              <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                ${
+                  showQuadrant
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-medium ${qInfo.badge}">
+                        <span class="w-1.5 h-1.5 rounded-full ${qInfo.dot}"></span>
+                        ${qInfo.short}
+                      </span>`
+                    : ''
+                }
+
+                ${
+                  showCategory && task.category
+                    ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border font-medium ${catPalette.badge}">
+                        <span class="w-1.5 h-1.5 rounded-full ${catPalette.dot}"></span>
+                        ${escapeHTML(task.category)}
+                      </span>`
+                    : ''
+                }
+
+                ${
+                  friendlyDate
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md ${dateClasses}">
+                        <i data-lucide="calendar" class="w-3 h-3"></i>
+                        ${isOverdue ? `Terlewat (${friendlyDate})` : friendlyDate}
+                      </span>`
+                    : ''
+                }
+
+                ${
+                  task.time
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
+                        <i data-lucide="clock" class="w-3 h-3 text-slate-400"></i>
+                        ${escapeHTML(task.time)}
+                      </span>`
+                    : ''
+                }
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderEmptyPlaceholder(text = 'Belum ada tugas di sini') {
+        return `
+          <div class="h-full min-h-[130px] flex flex-col items-center justify-center text-center p-4 rounded-xl border border-dashed border-slate-200 text-slate-400">
+            <i data-lucide="inbox" class="w-6 h-6 mb-1.5 text-slate-300"></i>
+            <p class="text-xs font-medium">${escapeHTML(text)}</p>
+          </div>
+        `;
+      }
+
+      function updateDashboardMetrics(filteredTasks) {
+        const total = filteredTasks.length;
+        const completed = filteredTasks.filter((t) => t.completed).length;
+        const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+        document.getElementById('progress-ratio-text').textContent = `${completed} dari ${total} tugas selesai`;
+        document.getElementById('progress-percent-text').textContent = `${percent}%`;
+
+        const scopeLabels = {
+          all: 'Semua Tugas',
+          today: 'Tugas Hari Ini',
+          upcoming: 'Mendatang & Terlewat'
+        };
+        document.getElementById('progress-scope-pill').textContent = scopeLabels[filters.timeTab] || 'Semua Tugas';
+
+        const barFill = document.getElementById('progress-bar-fill');
+        const allDoneBadge = document.getElementById('all-done-badge');
+        barFill.style.width = `${percent}%`;
+
+        if (total > 0 && percent === 100) {
+          barFill.classList.remove('bg-blue-600');
+          barFill.classList.add('bg-emerald-500');
+          allDoneBadge.classList.remove('hidden');
+        } else {
+          barFill.classList.remove('bg-emerald-500');
+          barFill.classList.add('bg-blue-600');
+          allDoneBadge.classList.add('hidden');
+        }
+
+        // Hitung tugas aktif per kuadran & badge hari ini
+        const today = getTodayISO();
+        const todayPending = tasks.filter((t) => t.date === today && !t.completed).length;
+        document.getElementById('today-pill-count').textContent = todayPending;
+
+        ['q1', 'q2', 'q3', 'q4'].forEach((qKey) => {
+          const activeCount = tasks.filter((t) => t.priority === qKey && !t.completed).length;
+          document.getElementById(`quadrant-stat-${qKey}`).textContent = `${activeCount} aktif`;
+        });
+      }
+
+      function syncNavigationControls() {
+        // Tab Fokus Waktu
+        document.querySelectorAll('.time-tab-btn').forEach((btn) => {
+          const isActive = btn.dataset.value === filters.timeTab;
+          if (isActive) {
+            btn.className = 'time-tab-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-2xs transition-all whitespace-nowrap';
+          } else {
+            btn.className = 'time-tab-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap';
+          }
+        });
+
+        // Segmented Control Mode Tampilan
+        document.querySelectorAll('.view-mode-btn').forEach((btn) => {
+          const isActive = btn.dataset.value === filters.viewMode;
+          if (isActive) {
+            btn.className = 'view-mode-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white transition-colors';
+          } else {
+            btn.className = 'view-mode-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors';
+          }
+        });
+
+        // Nilai input filter
+        document.getElementById('filter-search-input').value = filters.search;
+        document.getElementById('filter-category-select').value = filters.category;
+        document.getElementById('filter-priority-select').value = filters.priority;
+        document.getElementById('filter-status-select').value = filters.status;
+        document.getElementById('filter-date-input').value = filters.date;
+
+        // Visibilitas tombol Reset Filter
+        const hasActiveFilter =
+          filters.search.trim() !== '' ||
+          filters.category !== 'all' ||
+          filters.priority !== 'all' ||
+          filters.status !== 'all' ||
+          filters.date !== '';
+
+        const resetBtn = document.getElementById('btn-reset-filters');
+        if (hasActiveFilter) {
+          resetBtn.classList.remove('hidden');
+        } else {
+          resetBtn.classList.add('hidden');
+        }
+      }
+
+      function renderApp() {
+        const filteredTasks = getFilteredTasks();
+        updateDashboardMetrics(filteredTasks);
+        syncNavigationControls();
+
+        const viewMatrix = document.getElementById('view-matrix');
+        const viewCategory = document.getElementById('view-category');
+        const viewStatus = document.getElementById('view-status');
+
+        viewMatrix.classList.add('hidden');
+        viewCategory.classList.add('hidden');
+        viewCategory.classList.remove('grid');
+        viewStatus.classList.add('hidden');
+        viewStatus.classList.remove('grid');
+
+        if (filters.viewMode === 'matrix') {
+          viewMatrix.classList.remove('hidden');
+
+          ['q1', 'q2', 'q3', 'q4'].forEach((qKey) => {
+            const listEl = document.getElementById(`matrix-list-${qKey}`);
+            const countEl = document.getElementById(`matrix-count-${qKey}`);
+            const qTasks = sortTasks(filteredTasks.filter((t) => t.priority === qKey));
+
+            countEl.textContent = qTasks.length;
+
+            if (qTasks.length === 0) {
+              listEl.innerHTML = renderEmptyPlaceholder('Tidak ada tugas di kuadran ini');
+            } else {
+              const pending = qTasks.filter((t) => !t.completed);
+              const done = qTasks.filter((t) => t.completed);
+
+              let html = pending.map((t) => renderTaskCardHTML(t, { showQuadrant: false, showCategory: true })).join('');
+              if (done.length > 0) {
+                html += `
+                  <div class="pt-2.5 mt-2.5 border-t border-slate-100">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2 px-1">
+                      Selesai (${done.length})
+                    </p>
+                    <div class="space-y-2">
+                      ${done.map((t) => renderTaskCardHTML(t, { showQuadrant: false, showCategory: true })).join('')}
+                    </div>
+                  </div>
+                `;
+              }
+              listEl.innerHTML = html;
+            }
+          });
+        } else if (filters.viewMode === 'category') {
+          viewCategory.classList.remove('hidden');
+          viewCategory.classList.add('grid');
+
+          const groups = new Map();
+
+          categories.forEach((cat) => {
+            if (filters.category === 'all' || filters.category.toLowerCase() === cat.name.toLowerCase()) {
+              groups.set(cat.name.toLowerCase(), {
+                name: cat.name,
+                color: cat.color,
+                items: []
+              });
+            }
+          });
+
+          filteredTasks.forEach((task) => {
+            const catName = (task.category || 'Pribadi').trim();
+            const key = catName.toLowerCase();
+            if (!groups.has(key)) {
+              groups.set(key, {
+                name: catName,
+                color: 'sky',
+                items: []
+              });
+            }
+            groups.get(key).items.push(task);
+          });
+
+          if (groups.size === 0) {
+            viewCategory.innerHTML = `<div class="col-span-full">${renderEmptyPlaceholder('Tidak ada kategori yang sesuai filter')}</div>`;
+          } else {
+            let cardsHTML = '';
+            groups.forEach((group) => {
+              const palette = PASTEL_COLORS[group.color] || PASTEL_COLORS.sky;
+              const sortedItems = sortTasks(group.items);
+              const bodyHTML =
+                sortedItems.length > 0
+                  ? sortedItems.map((t) => renderTaskCardHTML(t, { showQuadrant: true, showCategory: false })).join('')
+                  : renderEmptyPlaceholder('Belum ada tugas di kategori ini');
+
+              cardsHTML += `
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col overflow-hidden">
+                  <div class="px-5 py-4 ${palette.header} border-b flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-3 h-3 rounded-full ${palette.dot} shrink-0"></span>
+                      <h3 class="font-display font-bold text-sm sm:text-base text-slate-900 truncate">${escapeHTML(group.name)}</h3>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${palette.count}">${sortedItems.length}</span>
+                      <button
+                        type="button"
+                        data-action="quick-add-category"
+                        data-category="${escapeHTML(group.name)}"
+                        title="Tambah tugas di kategori ${escapeHTML(group.name)}"
+                        class="p-1.5 rounded-lg text-slate-600 hover:bg-white/80 transition-colors"
+                      >
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="p-4 flex-1 space-y-2.5 min-h-[180px]">
+                    ${bodyHTML}
+                  </div>
+                </div>
+              `;
+            });
+            viewCategory.innerHTML = cardsHTML;
+          }
+        } else {
+          // Mode Status: Belum Selesai vs Sudah Selesai
+          viewStatus.classList.remove('hidden');
+          viewStatus.classList.add('grid');
+
+          const pendingAll = sortTasks(filteredTasks.filter((t) => !t.completed));
+          const completedAll = sortTasks(filteredTasks.filter((t) => t.completed));
+
+          document.getElementById('status-count-pending').textContent = pendingAll.length;
+          document.getElementById('status-count-completed').textContent = completedAll.length;
+
+          document.getElementById('status-list-pending').innerHTML =
+            pendingAll.length > 0
+              ? pendingAll.map((t) => renderTaskCardHTML(t, { showQuadrant: true, showCategory: true })).join('')
+              : renderEmptyPlaceholder('Semua tugas pada filter ini sudah selesai!');
+
+          document.getElementById('status-list-completed').innerHTML =
+            completedAll.length > 0
+              ? completedAll.map((t) => renderTaskCardHTML(t, { showQuadrant: true, showCategory: true })).join('')
+              : renderEmptyPlaceholder('Belum ada tugas yang selesai');
+        }
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // ======================================================================
+      // KONTROL MODAL & AKSI TUGAS
+      // ======================================================================
+
+      function openTaskModal({ mode = 'add', task = null, defaultPriority = 'q1', defaultCategory = '' } = {}) {
+        const modal = document.getElementById('task-modal');
+        const form = document.getElementById('task-form');
+        const titleHeading = document.getElementById('task-modal-title');
+        const inlineBox = document.getElementById('inline-category-creator');
+
+        form.reset();
+        inlineBox.classList.add('hidden');
+        document.getElementById('inline-category-name').value = '';
+
+        if (mode === 'edit' && task) {
+          titleHeading.textContent = 'Edit Tugas';
+          document.getElementById('form-task-id').value = task.id;
+          document.getElementById('form-task-title').value = task.title;
+          document.getElementById('form-task-date').value = task.date || getTodayISO();
+          document.getElementById('form-task-time').value = task.time || '';
+          document.getElementById('form-task-notes').value = task.notes || '';
+          syncCategorySelects(task.category || 'Pribadi');
+
+          const radio = form.querySelector(`input[name="priority"][value="${task.priority}"]`);
+          if (radio) radio.checked = true;
+        } else {
+          titleHeading.textContent = 'Tugas Baru';
+          document.getElementById('form-task-id').value = '';
+          document.getElementById('form-task-date').value = filters.date || getTodayISO();
+
+          const initialCat =
+            defaultCategory ||
+            (filters.category !== 'all' ? filters.category : (categories[0] ? categories[0].name : 'Pribadi'));
+          syncCategorySelects(initialCat);
+
+          const radio = form.querySelector(`input[name="priority"][value="${defaultPriority}"]`);
+          if (radio) radio.checked = true;
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        setTimeout(() => document.getElementById('form-task-title').focus(), 40);
+      }
+
+      function closeTaskModal() {
+        const modal = document.getElementById('task-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function openCategoryManagerModal() {
+        renderCategoryManagerList();
+        const modal = document.getElementById('category-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeCategoryManagerModal() {
+        const modal = document.getElementById('category-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // Ekspos fungsi global jika dibutuhkan
+      window.toggleTaskComplete = function (taskId) {
+        const idx = tasks.findIndex((t) => t.id === taskId);
+        if (idx === -1) return;
+        tasks[idx].completed = !tasks[idx].completed;
+        saveTasks();
+        renderApp();
+        if (tasks[idx].completed) {
+          showToast('Tugas ditandai selesai!', 'success');
+        }
+      };
+
+      window.deleteTaskById = async function (taskId) {
+        const target = tasks.find((t) => t.id === taskId);
+        if (!target) return;
+
+        const ok = await askConfirmation({
+          title: 'Hapus Tugas?',
+          description: `Tugas "${target.title}" akan dihapus permanen dari daftar Anda.`,
+          confirmLabel: 'Hapus Tugas',
+          danger: true
+        });
+        if (!ok) return;
+
+        tasks = tasks.filter((t) => t.id !== taskId);
+        saveTasks();
+        renderApp();
+        showToast('Tugas berhasil dihapus.', 'info');
+      };
+
+      // ======================================================================
+      // INISIALISASI & EVENT DELEGATION TUNGGAL YANG ANDAL
+      // ======================================================================
+
+      document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('header-date-text').textContent = formatHeaderFullDate();
+
+        loadStateFromStorage();
+        syncCategorySelects();
+        renderColorSwatches('inline-color-swatches', inlineSelectedColor, 'inline');
+        renderColorSwatches('manager-color-swatches', managerSelectedColor, 'manager');
+        renderApp();
+
+        // 1. EVENT DELEGATION UNTUK SEMUA TOMBOL KLIK ([data-action])
+        document.addEventListener('click', async (e) => {
+          // Tutup modal jika klik pada backdrop gelap
+          if (e.target.id === 'task-modal') {
+            closeTaskModal();
+            return;
+          }
+          if (e.target.id === 'category-modal') {
+            closeCategoryManagerModal();
+            return;
+          }
+
+          const actionEl = e.target.closest('[data-action]');
+          if (!actionEl) return;
+
+          const action = actionEl.dataset.action;
+
+          switch (action) {
+            case 'open-add-modal':
+              openTaskModal({ mode: 'add' });
+              break;
+
+            case 'quick-add-priority':
+              openTaskModal({
+                mode: 'add',
+                defaultPriority: actionEl.dataset.priority || 'q1'
+              });
+              break;
+
+            case 'quick-add-category':
+              openTaskModal({
+                mode: 'add',
+                defaultCategory: actionEl.dataset.category || 'Pribadi'
+              });
+              break;
+
+            case 'close-task-modal':
+              closeTaskModal();
+              break;
+
+            case 'toggle-complete':
+              window.toggleTaskComplete(actionEl.dataset.id);
+              break;
+
+            case 'edit-task': {
+              const targetTask = tasks.find((t) => t.id === actionEl.dataset.id);
+              if (targetTask) openTaskModal({ mode: 'edit', task: targetTask });
+              break;
+            }
+
+            case 'delete-task':
+              await window.deleteTaskById(actionEl.dataset.id);
+              break;
+
+            case 'reset-daily': {
+              if (tasks.length === 0) {
+                showToast('Daftar tugas masih kosong.', 'info');
+                return;
+              }
+              const doneCount = tasks.filter((t) => t.completed).length;
+              if (doneCount === 0) {
+                showToast('Semua tugas sudah berstatus belum selesai.', 'info');
+                return;
+              }
+              const confirmed = await askConfirmation({
+                title: 'Reset Checklist Harian?',
+                description: `${doneCount} tugas yang sudah dicentang akan dikembalikan ke status belum selesai tanpa menghapus daftar tugas.`,
+                confirmLabel: 'Reset Checklist'
+              });
+              if (!confirmed) return;
+
+              tasks = tasks.map((t) => ({ ...t, completed: false }));
+              saveTasks();
+              renderApp();
+              showToast('Checklist harian berhasil di-reset!', 'success');
+              break;
+            }
+
+            case 'set-time-tab':
+              filters.timeTab = actionEl.dataset.value || 'all';
+              savePrefs();
+              renderApp();
+              break;
+
+            case 'set-view-mode':
+              filters.viewMode = actionEl.dataset.value || 'matrix';
+              savePrefs();
+              renderApp();
+              break;
+
+            case 'clear-filters':
+              filters.search = '';
+              filters.category = 'all';
+              filters.priority = 'all';
+              filters.status = 'all';
+              filters.date = '';
+              renderApp();
+              break;
+
+            case 'toggle-inline-category': {
+              const box = document.getElementById('inline-category-creator');
+              box.classList.toggle('hidden');
+              if (!box.classList.contains('hidden')) {
+                document.getElementById('inline-category-name').focus();
+              }
+              break;
+            }
+
+            case 'pick-swatch': {
+              const swatchType = actionEl.dataset.swatchType;
+              const colorKey = actionEl.dataset.colorKey;
+              if (swatchType === 'inline') {
+                inlineSelectedColor = colorKey;
+                renderColorSwatches('inline-color-swatches', inlineSelectedColor, 'inline');
+              } else if (swatchType === 'manager') {
+                managerSelectedColor = colorKey;
+                renderColorSwatches('manager-color-swatches', managerSelectedColor, 'manager');
+              }
+              break;
+            }
+
+            case 'save-inline-category': {
+              const input = document.getElementById('inline-category-name');
+              const created = createCategoryItem(input.value, inlineSelectedColor);
+              if (created) {
+                input.value = '';
+                document.getElementById('inline-category-creator').classList.add('hidden');
+                renderApp();
+              }
+              break;
+            }
+
+            case 'open-category-manager':
+              openCategoryManagerModal();
+              break;
+
+            case 'close-category-manager':
+              closeCategoryManagerModal();
+              break;
+
+            case 'delete-category': {
+              const catId = actionEl.dataset.id;
+              const catObj = categories.find((c) => c.id === catId);
+              if (!catObj) return;
+
+              const confirmed = await askConfirmation({
+                title: 'Hapus Kategori?',
+                description: `Kategori "${catObj.name}" akan dihapus dari pilihan. Tugas yang menggunakan kategori ini tetap tersimpan.`,
+                confirmLabel: 'Hapus Kategori',
+                danger: true
+              });
+              if (!confirmed) return;
+
+              categories = categories.filter((c) => c.id !== catId);
+              if (filters.category.toLowerCase() === catObj.name.toLowerCase()) {
+                filters.category = 'all';
+              }
+              saveCategories();
+              syncCategorySelects();
+              renderCategoryManagerList();
+              renderApp();
+              showToast(`Kategori "${catObj.name}" dihapus.`, 'info');
+              break;
+            }
+          }
+        });
+
+        // 2. EVENT SUBMIT FORM TAMBAH / EDIT TUGAS
+        document.getElementById('task-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('form-task-id').value;
+          const title = document.getElementById('form-task-title').value.trim();
+          const priority = e.target.querySelector('input[name="priority"]:checked')?.value || 'q1';
+          const category = document.getElementById('form-task-category').value.trim() || 'Pribadi';
+          const date = document.getElementById('form-task-date').value || getTodayISO();
+          const time = document.getElementById('form-task-time').value;
+          const notes = document.getElementById('form-task-notes').value.trim();
+
+          if (!title) return;
+
+          if (id) {
+            const idx = tasks.findIndex((t) => t.id === id);
+            if (idx !== -1) {
+              tasks[idx] = {
+                ...tasks[idx],
+                title,
+                priority,
+                category,
+                date,
+                time,
+                notes
+              };
+              showToast('Perubahan tugas berhasil disimpan.', 'success');
+            }
+          } else {
+            tasks.unshift({
+              id: 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              title,
+              priority,
+              category,
+              date,
+              time,
+              notes,
+              completed: false,
+              createdAt: Date.now()
+            });
+            showToast('Tugas baru berhasil ditambahkan!', 'success');
+          }
+
+          saveTasks();
+          closeTaskModal();
+          renderApp();
+        });
+
+        // 3. EVENT SUBMIT FORM KATEGORI DI MODAL MANAGER
+        document.getElementById('manager-category-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('manager-category-name');
+          const created = createCategoryItem(input.value, managerSelectedColor);
+          if (created) {
+            input.value = '';
+            renderApp();
+          }
+        });
+
+        // 4. EVENT INPUT & CHANGE FILTER BAR
+        document.getElementById('filter-search-input').addEventListener('input', (e) => {
+          filters.search = e.target.value;
+          renderApp();
+        });
+
+        document.getElementById('filter-category-select').addEventListener('change', (e) => {
+          filters.category = e.target.value;
+          renderApp();
+        });
+
+        document.getElementById('filter-priority-select').addEventListener('change', (e) => {
+          filters.priority = e.target.value;
+          renderApp();
+        });
+
+        document.getElementById('filter-status-select').addEventListener('change', (e) => {
+          filters.status = e.target.value;
+          renderApp();
+        });
+
+        document.getElementById('filter-date-input').addEventListener('change', (e) => {
+          filters.date = e.target.value;
+          if (filters.date) filters.timeTab = 'all';
+          renderApp();
+        });
+
+        // 5. SHORTCUT KEYBOARD ESCAPE UNTUK MENUTUP MODAL
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeTaskModal();
+            closeCategoryManagerModal();
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
